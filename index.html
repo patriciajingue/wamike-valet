@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Wamike Valet Parking</title>
+  <meta name="theme-color" content="#1a2b6b"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-title" content="Wamike Valet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue: #1a2b6b; --blue-light: #E6F1FB; --blue-mid: #0C447C;
+      --green-light: #EAF3DE; --green-dark: #27500A;
+      --amber-light: #FAEEDA; --amber-border: #FAC775; --amber-dark: #633806;
+      --red-light: #FCEBEB; --red-dark: #791F1F;
+      --border: rgba(0,0,0,0.12); --bg: #f5f5f3; --card: #ffffff;
+      --text: #1a1a1a; --text-muted: #666; --radius: 10px; --radius-sm: 7px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+    .header { background: var(--blue); color: white; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-text { font-size: 15px; font-weight: 600; }
+    .logo-sub { font-size: 11px; opacity: 0.7; }
+    .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .clock { font-size: 13px; opacity: 0.9; font-variant-numeric: tabular-nums; }
+    .db-status { font-size: 10px; opacity: 0.7; display: flex; align-items: center; gap: 4px; }
+    .db-dot { width: 6px; height: 6px; border-radius: 50%; background: #aaa; }
+    .db-dot.connected { background: #4ade80; }
+    .nav { display: flex; background: var(--card); border-bottom: 0.5px solid var(--border); position: sticky; top: 57px; z-index: 9; }
+    .nav-btn { flex: 1; padding: 10px 4px; font-size: 12px; font-weight: 500; border: none; background: none; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; transition: color 0.15s, border-color 0.15s; position: relative; }
+    .nav-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+    .nav-badge { position: absolute; top: 4px; right: 8px; background: #e24b4a; color: white; font-size: 10px; font-weight: 700; min-width: 16px; height: 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+    .view { padding: 14px; display: none; flex: 1; }
+    .view.active { display: block; }
+    .card { background: var(--card); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
+    .sec-title { font-size: 10px; font-weight: 600; color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.07em; }
+    .lbl { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
+    .field { margin-bottom: 12px; }
+    input, textarea { width: 100%; padding: 10px 12px; border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; background: var(--card); color: var(--text); outline: none; transition: border-color 0.15s; -webkit-appearance: none; font-family: inherit; }
+    input:focus, textarea:focus { border-color: var(--blue); }
+    textarea { resize: none; }
+    .num-input { font-size: 28px; text-align: center; padding: 14px; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 8px; transition: opacity 0.15s, transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--blue); color: white; }
+    .btn-outline { background: none; border: 0.5px solid var(--border); color: var(--text); }
+    .btn-notify { background: #e85d04; color: white; font-size: 16px; padding: 16px; }
+    .btn-notified { background: var(--green-light); color: var(--green-dark); border: 0.5px solid #c0dd97; cursor: not-allowed; }
+    .err-box { background: var(--red-light); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 10px; font-size: 13px; color: var(--red-dark); display: none; }
+    .ok-box { background: var(--green-light); border-radius: var(--radius-sm); padding: 12px; text-align: center; display: none; }
+    .ticket-card { border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+    .t-head { background: var(--blue); color: white; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .t-head.urgent { background: #c0392b; }
+    .t-num { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .t-time { font-size: 12px; opacity: 0.8; }
+    .t-body { padding: 12px 14px; background: var(--card); }
+    .trow { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+    .tl { color: var(--text-muted); } .tv { font-weight: 500; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .s-parked { background: var(--blue-light); color: var(--blue-mid); }
+    .s-requested { background: #fef3c7; color: #92400e; }
+    .s-ready { background: var(--green-light); color: var(--green-dark); }
+    .divider { height: 0.5px; background: var(--border); margin: 10px 0; }
+    .alert-bar { background: #fff3cd; border: 0.5px solid #ffc107; border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; animation: slidein 0.3s ease; }
+    @keyframes slidein { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+    .alert-text { font-size: 13px; color: #7c5700; }
+    .alert-btn { font-size: 12px; font-weight: 700; color: var(--blue); cursor: pointer; border: none; background: none; padding: 6px 10px; background: white; border-radius: var(--radius-sm); }
+    .act-btn { padding: 6px 14px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: none; font-size: 12px; cursor: pointer; color: var(--text); }
+    .act-btn.primary { background: var(--blue); color: white; border-color: var(--blue); }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-card { background: var(--card); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+    .stat-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .stat-val { font-size: 24px; font-weight: 600; color: var(--blue); }
+    .step-row { display: flex; margin-bottom: 16px; }
+    .step { flex: 1; text-align: center; font-size: 11px; padding: 5px 2px; border-bottom: 2px solid var(--border); color: var(--text-muted); }
+    .step.done { border-color: var(--blue); color: var(--blue); font-weight: 600; }
+    .price-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; }
+    .price-total { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; padding: 10px 0 0; border-top: 0.5px solid var(--border); }
+    .info-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+    .info-num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: white; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .info-text { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+    .big-ticket { text-align: center; padding: 20px 16px; }
+    .big-num { font-size: 52px; font-weight: 700; color: var(--blue); letter-spacing: 0.06em; line-height: 1; }
+    .plate-pill { display: inline-block; font-size: 20px; font-weight: 600; background: var(--bg); border-radius: var(--radius-sm); padding: 6px 20px; margin: 10px 0 4px; border: 0.5px solid var(--border); }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .stars { display: flex; gap: 8px; justify-content: center; margin: 10px 0 4px; }
+    .star { font-size: 36px; cursor: pointer; color: #d3d1c7; transition: color 0.1s, transform 0.1s; line-height: 1; user-select: none; }
+    .star.active { color: #f0b429; }
+    .survey-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 12px; }
+    .setup-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+    .setup-box { background: var(--card); border-radius: var(--radius); padding: 24px; max-width: 400px; width: 100%; }
+    .setup-box h2 { font-size: 18px; font-weight: 700; color: var(--blue); margin-bottom: 8px; }
+    .setup-box p { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px; }
+    .setup-box ol { font-size: 13px; color: var(--text-muted); line-height: 1.8; padding-left: 18px; margin-bottom: 16px; }
+    .setup-box ol li { margin-bottom: 6px; }
+    .setup-box ol li strong { color: var(--text); }
+    .setup-box input { margin-bottom: 10px; }
+    .setup-err { color: var(--red-dark); font-size: 12px; margin-bottom: 8px; display: none; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111318; --card: #1c1f27; --text: #f0f0f0; --text-muted: #9a9a9a; --border: rgba(255,255,255,0.1); }
+      .header { background: #0f1a45; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- FIREBASE SETUP OVERLAY -->
+<div class="setup-overlay" id="setup-overlay">
+  <div class="setup-box">
+    <h2>Configuration Firebase</h2>
+    <p>Pour que les notifications fonctionnent en temps réel, connectez l'app à votre base de données Firebase gratuite.</p>
+    <ol>
+      <li>Allez sur <strong>firebase.google.com</strong> et créez un compte gratuit</li>
+      <li>Cliquez <strong>"Add project"</strong> → nommez-le <strong>wamike-valet</strong></li>
+      <li>Dans le projet, cliquez <strong>"Realtime Database"</strong> → <strong>"Create database"</strong> → choisissez <strong>Start in test mode</strong></li>
+      <li>Copiez l'URL de votre base (ex: <em>https://wamike-valet-default-rtdb.firebaseio.com</em>)</li>
+    </ol>
+    <div class="lbl">URL de votre base Firebase</div>
+    <input type="url" id="firebase-url-input" placeholder="https://your-app-default-rtdb.firebaseio.com"/>
+    <div class="setup-err" id="setup-err">URL invalide. Elle doit commencer par https:// et finir par .firebaseio.com</div>
+    <button class="btn btn-primary" onclick="saveFirebaseConfig()">Connecter et lancer l'app</button>
+    <button class="btn btn-outline" onclick="skipSetup()" style="margin-top:0;">Tester sans Firebase (données locales)</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+        <path d="M7 23L15 6L23 23" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M11 23L15 14L19 23" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="15" cy="5.5" r="2.2" fill="white"/>
+      </svg>
+      <div>
+        <div class="logo-text">Wamike Valet Parking</div>
+        <div class="logo-sub">Libreville, Gabon</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="clock" id="clock">--:--</div>
+      <div class="db-status"><div class="db-dot" id="db-dot"></div><span id="db-label">Hors ligne</span></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="nav-btn active" onclick="switchTab('checkin')">Enregistrer</button>
+    <button class="nav-btn" onclick="switchTab('client')">Client</button>
+    <button class="nav-btn" id="staff-nav-btn" onclick="switchTab('staff')">Personnel</button>
+    <button class="nav-btn" onclick="switchTab('stats')">Tableau</button>
+  </div>
+
+  <!-- ENREGISTRER -->
+  <div class="view active" id="tab-checkin">
+    <div class="card">
+      <div class="sec-title">Enregistrer un véhicule</div>
+      <div class="field">
+        <div class="lbl">Numéro du ticket physique</div>
+        <input class="num-input" type="number" id="in-num" placeholder="001" min="1" max="999"/>
+      </div>
+      <div class="two-col">
+        <div><div class="lbl">Plaque</div><input type="text" id="in-plate" placeholder="GA 1234 AB" style="text-transform:uppercase;"/></div>
+        <div><div class="lbl">Couleur</div><input type="text" id="in-color" placeholder="Noir"/></div>
+      </div>
+      <div class="field">
+        <div class="lbl">Marque / Modèle</div>
+        <input type="text" id="in-model" placeholder="Toyota Corolla"/>
+      </div>
+      <button class="btn btn-primary" onclick="registerVehicle()">Enregistrer le véhicule</button>
+      <div class="err-box" id="reg-err">Veuillez remplir le numéro du ticket et la plaque.</div>
+      <div class="err-box" id="reg-dup">Ce ticket est déjà enregistré !</div>
+      <div class="ok-box" id="reg-ok">
+        <div style="font-size:13px;font-weight:600;color:var(--green-dark);">Enregistré — remettez le ticket au client</div>
+        <div style="font-size:32px;font-weight:700;color:var(--blue-mid);margin-top:6px;letter-spacing:0.06em;" id="reg-confirmed">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-title">Comment ça marche</div>
+      <div class="info-row"><div class="info-num">1</div><div class="info-text">Entrez le numéro du ticket + la plaque du client</div></div>
+      <div class="info-row"><div class="info-num">2</div><div class="info-text">Remettez le ticket physique au client</div></div>
+      <div class="info-row"><div class="info-num">3</div><div class="info-text">Quand il veut partir, il scanne le QR → entre son numéro → appuie sur "Je suis prêt"</div></div>
+      <div class="info-row"><div class="info-num">4</div><div class="info-text">Vous recevez l'alerte instantanément ici dans l'app</div></div>
+    </div>
+  </div>
+
+  <!-- CLIENT -->
+  <div class="view" id="tab-client">
+    <div id="client-lookup">
+      <div class="card">
+        <div class="sec-title">Récupérer mon véhicule</div>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;line-height:1.6;">Entrez le numéro imprimé sur votre ticket.</p>
+        <div class="field">
+          <div class="lbl">Numéro de ticket</div>
+          <input class="num-input" type="number" id="lookup-num" placeholder="001" min="1" max="999"/>
+        </div>
+        <div class="err-box" id="lookup-err">Ticket introuvable. Vérifiez le numéro sur votre ticket.</div>
+        <button class="btn btn-primary" onclick="lookupTicket()">Trouver mon véhicule</button>
+      </div>
+    </div>
+
+    <div id="client-found" style="display:none;">
+      <div class="card big-ticket">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">Votre ticket</div>
+        <div class="big-num" id="found-num">—</div>
+        <div class="plate-pill" id="found-plate">—</div>
+        <div style="font-size:13px;color:var(--text-muted);" id="found-model">—</div>
+      </div>
+
+      <div class="step-row">
+        <div class="step done" id="cs1">Garé</div>
+        <div class="step" id="cs2">En attente</div>
+        <div class="step" id="cs3">Prêt</div>
+      </div>
+
+      <!-- SURVEY -->
+      <div class="card">
+        <div class="sec-title">Votre avis (optionnel)</div>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">Comment évaluez-vous notre service aujourd'hui ?</p>
+        <div class="stars" id="stars">
+          <span class="star" onclick="setStar(1)">&#9733;</span>
+          <span class="star" onclick="setStar(2)">&#9733;</span>
+          <span class="star" onclick="setStar(3)">&#9733;</span>
+          <span class="star" onclick="setStar(4)">&#9733;</span>
+          <span class="star" onclick="setStar(5)">&#9733;</span>
+        </div>
+        <div class="survey-labels"><span>Mauvais</span><span>Excellent</span></div>
+        <div id="survey-comment-box" style="display:none;">
+          <textarea id="survey-comment" rows="2" placeholder="Un commentaire ? (optionnel)"></textarea>
+        </div>
+        <div id="survey-label" style="font-size:13px;color:var(--text-muted);text-align:center;min-height:20px;margin-top:6px;"></div>
+      </div>
+
+      <!-- NOTIFY BUTTON -->
+      <div class="card">
+        <button class="btn btn-notify" id="notify-btn" onclick="notifyTeam()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Je suis prêt — Amenez mon véhicule
+        </button>
+        <div class="ok-box" id="notify-sent" style="margin-top:4px;">
+          <div style="font-size:15px;font-weight:700;color:var(--green-dark);">Notification envoyée !</div>
+          <div style="font-size:13px;color:var(--green-dark);margin-top:4px;">Notre équipe arrive avec votre véhicule dans 5–10 minutes.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">Facture estimée</div>
+        <div class="price-row"><span style="color:var(--text-muted)">1ère heure</span><span>1 000 XAF</span></div>
+        <div class="price-row" id="extra-row" style="display:none;">
+          <span style="color:var(--text-muted)">Heures supp. (<span id="extra-h">0</span>h × 500 XAF)</span>
+          <span id="extra-amt">—</span>
+        </div>
+        <div class="price-total"><span>Total</span><span id="found-price">—</span></div>
+      </div>
+
+      <button class="btn btn-outline" onclick="resetClient()">Autre ticket</button>
+    </div>
+  </div>
+
+  <!-- PERSONNEL -->
+  <div class="view" id="tab-staff">
+    <div id="pickup-alerts"></div>
+    <div class="field">
+      <input type="text" id="search" placeholder="Rechercher par plaque ou numéro..." oninput="renderStaff()"/>
+    </div>
+    <div id="staff-list"></div>
+  </div>
+
+  <!-- TABLEAU -->
+  <div class="view" id="tab-stats">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Garés</div><div class="stat-val" id="st-p">0</div></div>
+      <div class="stat-card"><div class="stat-label">En attente</div><div class="stat-val" id="st-w">0</div></div>
+      <div class="stat-card"><div class="stat-label">Livrés</div><div class="stat-val" id="st-d">0</div></div>
+      <div class="stat-card"><div class="stat-label">Recettes XAF</div><div class="stat-val" id="st-r">0</div></div>
+      <div class="stat-card" style="grid-column:1/-1;">
+        <div class="stat-label">Note moyenne clients</div>
+        <div class="stat-val" id="st-rating" style="font-size:18px;">— Aucun avis</div>
+      </div>
+    </div>
+    <div id="stats-list"></div>
+  </div>
+</div>
+
+<!-- No external scripts needed - using Firebase REST API -->
+<script>
+  const WA_NUMBER = '24177363618';
+  let FIREBASE_URL = '';
+  let useFirebase = false;
+  let tickets = {};
+  let completedTickets = [];
+  let delivered = 0, revenue = 0;
+  let currentId = null;
+  let currentRating = 0;
+  let pollInterval = null;
+  const ratingLabels = ['','Très mauvais 😞','Mauvais 😕','Correct 😐','Bien 😊','Excellent ! 🌟'];
+
+  function pad(n){ return n<10?'0'+n:n; }
+
+  function clockTick(){
+    try {
+      const gabon = new Date(new Date().toLocaleString('en-US',{timeZone:'Africa/Libreville'}));
+      document.getElementById('clock').textContent = pad(gabon.getHours())+':'+pad(gabon.getMinutes())+' · Libreville';
+    } catch(e) {
+      const d = new Date();
+      document.getElementById('clock').textContent = pad(d.getHours()+1)+':'+pad(d.getMinutes())+' · Libreville';
+    }
+  }
+  clockTick(); setInterval(clockTick, 10000);
+
+  function setDbStatus(connected){
+    document.getElementById('db-dot').className = 'db-dot' + (connected?' connected':'');
+    document.getElementById('db-label').textContent = connected ? 'En ligne' : 'Local';
+  }
+
+  // --- Firebase REST API helpers ---
+  async function fbGet(path){
+    const r = await fetch(FIREBASE_URL + path + '.json');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+  async function fbSet(path, data){
+    const r = await fetch(FIREBASE_URL + path + '.json', {
+      method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+    });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+  async function fbUpdate(path, data){
+    const r = await fetch(FIREBASE_URL + path + '.json', {
+      method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+    });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+  async function fbDelete(path){
+    await fetch(FIREBASE_URL + path + '.json', { method: 'DELETE' });
+  }
+
+  async function pollFirebase(){
+    try {
+      const data = await fbGet('/tickets');
+      tickets = data || {};
+      setDbStatus(true);
+      useFirebase = true;
+      renderStaff(); updateStats(); updatePendingBadge();
+    } catch(e){
+      setDbStatus(false);
+    }
+  }
+
+  function saveFirebaseConfig(){
+    const url = document.getElementById('firebase-url-input').value.trim().replace(/\/$/, '');
+    if(!url.startsWith('https://') || !url.includes('firebaseio.com')){
+      document.getElementById('setup-err').textContent = 'URL invalide. Elle doit commencer par https:// et finir par .firebaseio.com';
+      document.getElementById('setup-err').style.display='block'; return;
+    }
+    FIREBASE_URL = url;
+    localStorage.setItem('wamike_firebase_url', url);
+    initFirebase();
+  }
+
+  async function initFirebase(){
+    document.getElementById('setup-err').style.display='none';
+    try {
+      const data = await fbGet('/tickets');
+      tickets = data || {};
+      useFirebase = true;
+      setDbStatus(true);
+      document.getElementById('setup-overlay').style.display='none';
+      renderStaff(); updateStats(); updatePendingBadge();
+      // Poll every 3 seconds for real-time updates
+      if(pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(pollFirebase, 3000);
+    } catch(e){
+      document.getElementById('setup-err').textContent = 'Impossible de se connecter. Vérifiez l\'URL et les règles Firebase (read/write: true).';
+      document.getElementById('setup-err').style.display='block';
+    }
+  }
+
+  function skipSetup(){
+    document.getElementById('setup-overlay').style.display='none';
+    useFirebase = false;
+    setDbStatus(false);
+    renderStaff(); updateStats();
+  }
+
+  function updatePendingBadge(){
+    const count = Object.values(tickets).filter(t=>t.status==='requested').length;
+    const btn = document.getElementById('staff-nav-btn');
+    let badge = btn.querySelector('.nav-badge');
+    if(count > 0){
+      if(!badge){ badge = document.createElement('span'); badge.className='nav-badge'; btn.appendChild(badge); }
+      badge.textContent = count;
+    } else {
+      if(badge) badge.remove();
+    }
+  }
+
+  function switchTab(t){
+    const tabs=['checkin','client','staff','stats'];
+    document.querySelectorAll('.nav-btn').forEach((b,i)=>b.classList.toggle('active',tabs[i]===t));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('tab-'+t).classList.add('active');
+    if(t==='staff') renderStaff();
+    if(t==='stats') renderStats();
+  }
+
+  function fmtId(n){ return 'WVP-'+String(n).padStart(3,'0'); }
+  function calcPrice(ts){ const h=Math.max(1,Math.ceil((Date.now()-ts)/3600000)); return h===1?1000:1000+(h-1)*500; }
+  function durStr(ts){ const h=Math.floor((Date.now()-ts)/3600000),m=Math.floor(((Date.now()-ts)%3600000)/60000); return h>0?h+'h '+pad(m)+'m':m+'m'; }
+  function fmtTime(ts){ const d=new Date(ts); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function sLabel(s){ return {parked:'Garé',requested:'Récup. demandée',ready:'Prêt'}[s]||s; }
+  function sClass(s){ return {parked:'s-parked',requested:'s-requested',ready:'s-ready'}[s]||'s-parked'; }
+
+  async function registerVehicle(){
+    document.getElementById('reg-err').style.display='none';
+    document.getElementById('reg-dup').style.display='none';
+    document.getElementById('reg-ok').style.display='none';
+    const num = parseInt(document.getElementById('in-num').value);
+    const plate = document.getElementById('in-plate').value.trim().toUpperCase();
+    if(!num || !plate){ document.getElementById('reg-err').style.display='block'; return; }
+    const id = fmtId(num);
+    if(tickets[id]){ document.getElementById('reg-dup').style.display='block'; return; }
+    const t = { id, plate, model: document.getElementById('in-model').value.trim()||'—', color: document.getElementById('in-color').value.trim()||'—', checkIn: Date.now(), status: 'parked' };
+    if(useFirebase){
+      await fbSet('/tickets/'+id, t);
+    }
+    tickets[id] = t;
+    document.getElementById('reg-confirmed').textContent = id;
+    document.getElementById('reg-ok').style.display='block';
+    ['in-num','in-plate','in-model','in-color'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('in-num').focus();
+    renderStaff(); updateStats();
+  }
+
+  function setStar(n){
+    currentRating = n;
+    document.querySelectorAll('.star').forEach((s,i)=>s.classList.toggle('active',i<n));
+    document.getElementById('survey-label').textContent = ratingLabels[n];
+    document.getElementById('survey-comment-box').style.display='block';
+  }
+
+  function lookupTicket(){
+    document.getElementById('lookup-err').style.display='none';
+    const num = parseInt(document.getElementById('lookup-num').value);
+    if(!num) return;
+    const id = fmtId(num);
+    const t = tickets[id];
+    if(!t){ document.getElementById('lookup-err').style.display='block'; return; }
+    currentId = id;
+    document.getElementById('client-lookup').style.display='none';
+    document.getElementById('client-found').style.display='block';
+    document.getElementById('found-num').textContent = t.id;
+    document.getElementById('found-plate').textContent = t.plate;
+    document.getElementById('found-model').textContent = t.model+' · '+t.color;
+    const hrs = Math.max(1,Math.ceil((Date.now()-t.checkIn)/3600000));
+    document.getElementById('found-price').textContent = calcPrice(t.checkIn).toLocaleString()+' XAF';
+    if(hrs>1){
+      document.getElementById('extra-row').style.display='flex';
+      document.getElementById('extra-h').textContent = hrs-1;
+      document.getElementById('extra-amt').textContent = ((hrs-1)*500).toLocaleString()+' XAF';
+    }
+    const step = {parked:1,requested:2,ready:3}[t.status]||1;
+    ['cs1','cs2','cs3'].forEach((s,i)=>document.getElementById(s).classList.toggle('done',i<step));
+    if(t.status!=='parked'){
+      document.getElementById('notify-btn').disabled=true;
+      document.getElementById('notify-btn').className='btn btn-notified';
+      document.getElementById('notify-btn').innerHTML='Notification déjà envoyée ✓';
+      document.getElementById('notify-sent').style.display='block';
+    }
+  }
+
+  async function notifyTeam(){
+    const t = tickets[currentId]; if(!t) return;
+    const update = { status:'requested', requestedAt: Date.now() };
+    if(currentRating > 0){
+      update.rating = currentRating;
+      update.comment = document.getElementById('survey-comment').value.trim()||'';
+    }
+    if(useFirebase){
+      await fbUpdate('/tickets/'+currentId, update);
+    }
+    Object.assign(tickets[currentId], update);
+    renderStaff(); updateStats(); updatePendingBadge();
+    document.getElementById('notify-btn').disabled=true;
+    document.getElementById('notify-btn').className='btn btn-notified';
+    document.getElementById('notify-btn').innerHTML='Notification envoyée ✓';
+    document.getElementById('notify-sent').style.display='block';
+    document.getElementById('cs2').classList.add('done');
+  }
+
+  function resetClient(){
+    currentId=null; currentRating=0;
+    document.getElementById('lookup-num').value='';
+    document.getElementById('lookup-err').style.display='none';
+    document.getElementById('client-lookup').style.display='block';
+    document.getElementById('client-found').style.display='none';
+    document.getElementById('extra-row').style.display='none';
+    document.getElementById('notify-btn').disabled=false;
+    document.getElementById('notify-btn').className='btn btn-notify';
+    document.getElementById('notify-btn').innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> Je suis prêt — Amenez mon véhicule`;
+    document.getElementById('notify-sent').style.display='none';
+    document.getElementById('survey-comment-box').style.display='none';
+    document.getElementById('survey-comment').value='';
+    document.getElementById('survey-label').textContent='';
+    document.querySelectorAll('.star').forEach(s=>s.classList.remove('active'));
+    ['cs1','cs2','cs3'].forEach((s,i)=>document.getElementById(s).classList.toggle('done',i===0));
+  }
+
+  async function markReady(id){
+    if(useFirebase) await fbUpdate('/tickets/'+id, {status:'ready'});
+    if(tickets[id]) tickets[id].status='ready';
+    renderStaff(); updateStats();
+  }
+
+  async function markPaid(id){
+    const t = tickets[id]; if(!t) return;
+    revenue += calcPrice(t.checkIn); delivered++;
+    completedTickets.push({...t, completedAt: Date.now()});
+    if(useFirebase) await fbDelete('/tickets/'+id);
+    delete tickets[id];
+    renderStaff(); updateStats();
+  }
+
+  function renderStaff(){
+    const q = (document.getElementById('search')||{}).value||'';
+    const all = Object.values(tickets);
+    const req = all.filter(t=>t.status==='requested');
+    document.getElementById('pickup-alerts').innerHTML = req.map(t=>`
+      <div class="alert-bar">
+        <div class="alert-text">
+          <strong>${t.id}</strong> — ${t.plate}<br>
+          <span style="font-size:12px;">${t.model} · ${t.color}${t.rating?' · '+'⭐'.repeat(t.rating)+' '+ratingLabels[t.rating]:''}</span>
+          ${t.comment?`<br><span style="font-size:12px;font-style:italic;">"${t.comment}"</span>`:''}
+        </div>
+        <button class="alert-btn" onclick="markReady('${t.id}')">Amener ↗</button>
+      </div>`).join('');
+    const filtered = all.filter(t=>!q||t.plate.toLowerCase().includes(q.toLowerCase())||t.id.toLowerCase().includes(q.toLowerCase()));
+    document.getElementById('staff-list').innerHTML = filtered.length ? filtered.map(t=>`
+      <div class="ticket-card">
+        <div class="t-head${t.status==='requested'?' urgent':''}">
+          <span class="t-num">${t.id}</span>
+          <span class="t-time">${fmtTime(t.checkIn)} · ${durStr(t.checkIn)}</span>
+        </div>
+        <div class="t-body">
+          <div class="trow"><span class="tl">Plaque</span><span class="tv">${t.plate}</span></div>
+          <div class="trow"><span class="tl">Véhicule</span><span class="tv">${t.model} · ${t.color}</span></div>
+          <div class="trow"><span class="tl">Montant</span><span class="tv">${calcPrice(t.checkIn).toLocaleString()} XAF</span></div>
+          ${t.rating?`<div class="trow"><span class="tl">Avis</span><span class="tv">${'⭐'.repeat(t.rating)} ${ratingLabels[t.rating]}</span></div>`:''}
+          <div class="divider"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="badge ${sClass(t.status)}">${sLabel(t.status)}</span>
+            <div style="display:flex;gap:6px;">
+              ${t.status==='parked'?`<button class="act-btn" onclick="markReady('${t.id}')">Amener</button>`:''}
+              ${t.status==='requested'?`<button class="act-btn primary" onclick="markReady('${t.id}')">Marquer prêt</button>`:''}
+              ${t.status==='ready'?`<button class="act-btn primary" onclick="markPaid('${t.id}')">Paiement reçu</button>`:''}
+            </div>
+          </div>
+        </div>
+      </div>`).join('')
+      : '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px;">Aucun véhicule enregistré</div>';
+    updateStats(); updatePendingBadge();
+  }
+
+  function updateStats(){
+    const all = Object.values(tickets);
+    document.getElementById('st-p').textContent = all.filter(t=>t.status==='parked').length;
+    document.getElementById('st-w').textContent = all.filter(t=>t.status==='requested'||t.status==='ready').length;
+    document.getElementById('st-d').textContent = delivered;
+    document.getElementById('st-r').textContent = revenue.toLocaleString();
+    const rated = [...all, ...completedTickets].filter(t=>t.rating);
+    const avg = rated.length ? (rated.reduce((s,t)=>s+t.rating,0)/rated.length).toFixed(1) : null;
+    document.getElementById('st-rating').textContent = avg ? '⭐'.repeat(Math.round(avg))+' '+avg+'/5 ('+rated.length+' avis)' : '— Aucun avis';
+  }
+
+  function renderStats(){
+    updateStats();
+    const all = [...Object.values(tickets), ...completedTickets.slice(-10).reverse()];
+    document.getElementById('stats-list').innerHTML = all.length ? all.map(t=>`
+      <div class="card" style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:13px;font-weight:600;">${t.id} · ${t.plate}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${t.model} · ${t.completedAt?'Livré':durStr(t.checkIn)}</div>
+            ${t.rating?`<div style="font-size:12px;color:#f0b429;margin-top:2px;">${'⭐'.repeat(t.rating)} ${ratingLabels[t.rating]}${t.comment?' — "'+t.comment+'"':''}</div>`:''}
+          </div>
+          <span class="badge ${t.completedAt?'s-ready':sClass(t.status)}">${t.completedAt?'Livré':sLabel(t.status)}</span>
+        </div>
+      </div>`).join('') : '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px;">Aucune donnée</div>';
+  }
+
+  // Auto-load saved Firebase URL
+  window.addEventListener('load', ()=>{
+    const saved = localStorage.getItem('wamike_firebase_url');
+    if(saved){
+      FIREBASE_URL = saved;
+      document.getElementById('firebase-url-input').value = saved;
+      initFirebase();
+    }
+  });
+
+  renderStaff(); updateStats();
+</script>
+
+  function pad(n){ return n<10?'0'+n:n; }
+
+  function clockTick(){
+    try {
+      const gabon = new Date(new Date().toLocaleString('en-US',{timeZone:'Africa/Libreville'}));
+      document.getElementById('clock').textContent = pad(gabon.getHours())+':'+pad(gabon.getMinutes())+' · Libreville';
+    } catch(e) {
+      const d = new Date();
+      document.getElementById('clock').textContent = pad(d.getHours()+1)+':'+pad(d.getMinutes())+' · Libreville';
+    }
+  }
+  clockTick(); setInterval(clockTick, 10000);
+
+  function setDbStatus(connected){
+    document.getElementById('db-dot').className = 'db-dot' + (connected?' connected':'');
+    document.getElementById('db-label').textContent = connected ? 'En ligne' : 'Local';
+  }
+
+  function saveFirebaseConfig(){
+    const url = document.getElementById('firebase-url-input').value.trim().replace(/\/$/, '');
+    if(!url.startsWith('https://') || !url.includes('firebaseio.com')){
+      document.getElementById('setup-err').style.display='block'; return;
+    }
+    localStorage.setItem('wamike_firebase_url', url);
+    initFirebase(url);
+  }
+
+  function skipSetup(){
+    document.getElementById('setup-overlay').style.display='none';
+    useFirebase = false;
+    setDbStatus(false);
+    renderStaff(); updateStats();
+  }
+
+  function initFirebase(dbUrl){
+    try {
+      // Delete existing app if already initialized
+      const existing = firebase.apps.find(a => a.name === 'wamike');
+      if(existing) existing.delete();
+      const app = firebase.initializeApp({ databaseURL: dbUrl }, 'wamike');
+      db = firebase.database(app);
+      db.ref('.info/connected').on('value', snap => {
+        const connected = !!snap.val();
+        setDbStatus(connected);
+        useFirebase = connected;
+      });
+      db.ref('tickets').on('value', snap => {
+        tickets = snap.val() || {};
+        renderStaff(); updateStats();
+        updatePendingBadge();
+      });
+      document.getElementById('setup-overlay').style.display='none';
+    } catch(e) {
+      console.error(e);
+      document.getElementById('setup-err').textContent = 'Erreur de connexion. Vérifiez l\'URL et votre connexion internet.';
+      document.getElementById('setup-err').style.display='block';
+    }
+  }
+
+  function updatePendingBadge(){
+    const count = Object.values(tickets).filter(t=>t.status==='requested').length;
+    const btn = document.getElementById('staff-nav-btn');
+    let badge = btn.querySelector('.nav-badge');
+    if(count > 0){
+      if(!badge){ badge = document.createElement('span'); badge.className='nav-badge'; btn.appendChild(badge); }
+      badge.textContent = count;
+    } else {
+      if(badge) badge.remove();
+    }
+  }
+
+  function switchTab(t){
+    const tabs=['checkin','client','staff','stats'];
+    document.querySelectorAll('.nav-btn').forEach((b,i)=>b.classList.toggle('active',tabs[i]===t));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('tab-'+t).classList.add('active');
+    if(t==='staff') renderStaff();
+    if(t==='stats') renderStats();
+  }
+
+  function fmtId(n){ return 'WVP-'+String(n).padStart(3,'0'); }
+  function calcPrice(ts){ const h=Math.max(1,Math.ceil((Date.now()-ts)/3600000)); return h===1?1000:1000+(h-1)*500; }
+  function durStr(ts){ const h=Math.floor((Date.now()-ts)/3600000),m=Math.floor(((Date.now()-ts)%3600000)/60000); return h>0?h+'h '+pad(m)+'m':m+'m'; }
+  function fmtTime(ts){ const d=new Date(ts); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function sLabel(s){ return {parked:'Garé',requested:'Récup. demandée',ready:'Prêt'}[s]||s; }
+  function sClass(s){ return {parked:'s-parked',requested:'s-requested',ready:'s-ready'}[s]||'s-parked'; }
+
+  async function registerVehicle(){
+    document.getElementById('reg-err').style.display='none';
+    document.getElementById('reg-dup').style.display='none';
+    document.getElementById('reg-ok').style.display='none';
+    const num = parseInt(document.getElementById('in-num').value);
+    const plate = document.getElementById('in-plate').value.trim().toUpperCase();
+    if(!num || !plate){ document.getElementById('reg-err').style.display='block'; return; }
+    const id = fmtId(num);
+    if(tickets[id]){ document.getElementById('reg-dup').style.display='block'; return; }
+    const t = { id, plate, model: document.getElementById('in-model').value.trim()||'—', color: document.getElementById('in-color').value.trim()||'—', checkIn: Date.now(), status: 'parked' };
+    if(useFirebase){
+      await db.ref('tickets/'+id).set(t);
+    } else {
+      tickets[id] = t;
+      renderStaff(); updateStats();
+    }
+    document.getElementById('reg-confirmed').textContent = id;
+    document.getElementById('reg-ok').style.display='block';
+    ['in-num','in-plate','in-model','in-color'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('in-num').focus();
+  }
+
+  function setStar(n){
+    currentRating = n;
+    document.querySelectorAll('.star').forEach((s,i)=>s.classList.toggle('active',i<n));
+    document.getElementById('survey-label').textContent = ratingLabels[n];
+    document.getElementById('survey-comment-box').style.display='block';
+  }
+
+  function lookupTicket(){
+    document.getElementById('lookup-err').style.display='none';
+    const num = parseInt(document.getElementById('lookup-num').value);
+    if(!num) return;
+    const id = fmtId(num);
+    const t = tickets[id];
+    if(!t){ document.getElementById('lookup-err').style.display='block'; return; }
+    currentId = id;
+    document.getElementById('client-lookup').style.display='none';
+    document.getElementById('client-found').style.display='block';
+    document.getElementById('found-num').textContent = t.id;
+    document.getElementById('found-plate').textContent = t.plate;
+    document.getElementById('found-model').textContent = t.model+' · '+t.color;
+    const hrs = Math.max(1,Math.ceil((Date.now()-t.checkIn)/3600000));
+    document.getElementById('found-price').textContent = calcPrice(t.checkIn).toLocaleString()+' XAF';
+    if(hrs>1){
+      document.getElementById('extra-row').style.display='flex';
+      document.getElementById('extra-h').textContent = hrs-1;
+      document.getElementById('extra-amt').textContent = ((hrs-1)*500).toLocaleString()+' XAF';
+    }
+    const step = {parked:1,requested:2,ready:3}[t.status]||1;
+    ['cs1','cs2','cs3'].forEach((s,i)=>document.getElementById(s).classList.toggle('done',i<step));
+    if(t.status!=='parked'){
+      document.getElementById('notify-btn').disabled=true;
+      document.getElementById('notify-btn').className='btn btn-notified';
+      document.getElementById('notify-btn').innerHTML='Notification déjà envoyée ✓';
+      document.getElementById('notify-sent').style.display='block';
+    }
+  }
+
+  async function notifyTeam(){
+    const t = tickets[currentId]; if(!t) return;
+    const update = { status:'requested', requestedAt: Date.now() };
+    if(currentRating > 0){
+      update.rating = currentRating;
+      update.comment = document.getElementById('survey-comment').value.trim()||'';
+    }
+    if(useFirebase){
+      await db.ref('tickets/'+currentId).update(update);
+    } else {
+      Object.assign(tickets[currentId], update);
+      renderStaff(); updateStats(); updatePendingBadge();
+    }
+    document.getElementById('notify-btn').disabled=true;
+    document.getElementById('notify-btn').className='btn btn-notified';
+    document.getElementById('notify-btn').innerHTML='Notification envoyée ✓';
+    document.getElementById('notify-sent').style.display='block';
+    document.getElementById('cs2').classList.add('done');
+  }
+
+  function resetClient(){
+    currentId=null; currentRating=0;
+    document.getElementById('lookup-num').value='';
+    document.getElementById('lookup-err').style.display='none';
+    document.getElementById('client-lookup').style.display='block';
+    document.getElementById('client-found').style.display='none';
+    document.getElementById('extra-row').style.display='none';
+    document.getElementById('notify-btn').disabled=false;
+    document.getElementById('notify-btn').className='btn btn-notify';
+    document.getElementById('notify-btn').innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> Je suis prêt — Amenez mon véhicule`;
+    document.getElementById('notify-sent').style.display='none';
+    document.getElementById('survey-comment-box').style.display='none';
+    document.getElementById('survey-comment').value='';
+    document.getElementById('survey-label').textContent='';
+    document.querySelectorAll('.star').forEach(s=>s.classList.remove('active'));
+    ['cs1','cs2','cs3'].forEach((s,i)=>document.getElementById(s).classList.toggle('done',i===0));
+  }
+
+  async function markReady(id){
+    if(useFirebase) await db.ref('tickets/'+id).update({status:'ready'});
+    else { if(tickets[id]) tickets[id].status='ready'; renderStaff(); updateStats(); }
+  }
+
+  async function markPaid(id){
+    const t = tickets[id]; if(!t) return;
+    revenue += calcPrice(t.checkIn); delivered++;
+    completedTickets.push({...t, completedAt: Date.now()});
+    if(useFirebase) await db.ref('tickets/'+id).remove();
+    else { delete tickets[id]; renderStaff(); updateStats(); }
+  }
+
+  function renderStaff(){
+    const q = (document.getElementById('search')||{}).value||'';
+    const all = Object.values(tickets);
+    const req = all.filter(t=>t.status==='requested');
+    document.getElementById('pickup-alerts').innerHTML = req.map(t=>`
+      <div class="alert-bar">
+        <div class="alert-text">
+          <strong>${t.id}</strong> — ${t.plate}<br>
+          <span style="font-size:12px;">${t.model} · ${t.color}${t.rating?' · '+'⭐'.repeat(t.rating)+' '+ratingLabels[t.rating]:''}</span>
+          ${t.comment?`<br><span style="font-size:12px;font-style:italic;">"${t.comment}"</span>`:''}
+        </div>
+        <button class="alert-btn" onclick="markReady('${t.id}')">Amener ↗</button>
+      </div>`).join('');
+    const filtered = all.filter(t=>!q||t.plate.toLowerCase().includes(q.toLowerCase())||t.id.toLowerCase().includes(q.toLowerCase()));
+    document.getElementById('staff-list').innerHTML = filtered.length ? filtered.map(t=>`
+      <div class="ticket-card">
+        <div class="t-head${t.status==='requested'?' urgent':''}">
+          <span class="t-num">${t.id}</span>
+          <span class="t-time">${fmtTime(t.checkIn)} · ${durStr(t.checkIn)}</span>
+        </div>
+        <div class="t-body">
+          <div class="trow"><span class="tl">Plaque</span><span class="tv">${t.plate}</span></div>
+          <div class="trow"><span class="tl">Véhicule</span><span class="tv">${t.model} · ${t.color}</span></div>
+          <div class="trow"><span class="tl">Montant</span><span class="tv">${calcPrice(t.checkIn).toLocaleString()} XAF</span></div>
+          ${t.rating?`<div class="trow"><span class="tl">Avis</span><span class="tv">${'⭐'.repeat(t.rating)} ${ratingLabels[t.rating]}</span></div>`:''}
+          <div class="divider"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="badge ${sClass(t.status)}">${sLabel(t.status)}</span>
+            <div style="display:flex;gap:6px;">
+              ${t.status==='parked'?`<button class="act-btn" onclick="markReady('${t.id}')">Amener</button>`:''}
+              ${t.status==='requested'?`<button class="act-btn primary" onclick="markReady('${t.id}')">Marquer prêt</button>`:''}
+              ${t.status==='ready'?`<button class="act-btn primary" onclick="markPaid('${t.id}')">Paiement reçu</button>`:''}
+            </div>
+          </div>
+        </div>
+      </div>`).join('')
+      : '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px;">Aucun véhicule enregistré</div>';
+    updateStats(); updatePendingBadge();
+  }
+
+  function updateStats(){
+    const all = Object.values(tickets);
+    document.getElementById('st-p').textContent = all.filter(t=>t.status==='parked').length;
+    document.getElementById('st-w').textContent = all.filter(t=>t.status==='requested'||t.status==='ready').length;
+    document.getElementById('st-d').textContent = delivered;
+    document.getElementById('st-r').textContent = revenue.toLocaleString();
+    const rated = [...all, ...completedTickets].filter(t=>t.rating);
+    const avg = rated.length ? (rated.reduce((s,t)=>s+t.rating,0)/rated.length).toFixed(1) : null;
+    document.getElementById('st-rating').textContent = avg ? '⭐'.repeat(Math.round(avg))+' '+avg+'/5 ('+rated.length+' avis)' : '— Aucun avis';
+  }
+
+  function renderStats(){
+    updateStats();
+    const all = [...Object.values(tickets), ...completedTickets.slice(-10).reverse()];
+    document.getElementById('stats-list').innerHTML = all.length ? all.map(t=>`
+      <div class="card" style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:13px;font-weight:600;">${t.id} · ${t.plate}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${t.model} · ${t.completedAt?'Livré':durStr(t.checkIn)}</div>
+            ${t.rating?`<div style="font-size:12px;color:#f0b429;margin-top:2px;">${'⭐'.repeat(t.rating)} ${ratingLabels[t.rating]}${t.comment?' — "'+t.comment+'"':''}</div>`:''}
+          </div>
+          <span class="badge ${t.completedAt?'s-ready':sClass(t.status)}">${t.completedAt?'Livré':sLabel(t.status)}</span>
+        </div>
+      </div>`).join('') : '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px;">Aucune donnée</div>';
+  }
+
+  // Auto-load saved Firebase URL
+  window.addEventListener('load', ()=>{
+    const saved = localStorage.getItem('wamike_firebase_url');
+    if(saved){
+      document.getElementById('firebase-url-input').value = saved;
+      initFirebase(saved);
+    }
+  });
+
+  renderStaff(); updateStats();
+</script>
+</body>
+</html>
